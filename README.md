@@ -6,6 +6,28 @@ Registra clases, asistencias, justificaciones, períodos, instancias de evaluaci
 Incluye autenticación JWT con refresh tokens, autorización por rol y recurso, auditoría e idempotencia.
 Suma importación masiva de alumnos por CSV con procesamiento en worker threads y notificaciones asíncronas.
 
+## Índice de `docs/`
+
+| Área | Documento | Contenido |
+| --- | --- | --- |
+| API | [api.md](docs/api.md) | Contrato HTTP, esquemas, errores y ejemplos de request/response. |
+| Modelo | [modelo.md](docs/modelo.md) | Entidades, relaciones, estados y transiciones del dominio. |
+| Seguridad | [ataque.md](docs/ataque.md) | Matriz de ataque, hipótesis, evidencia, bitácoras y plantilla de hallazgos. |
+| Medición | [INFORME-MEDICIONES.md](docs/INFORME-MEDICIONES.md) | Baselines de `/health`, importación CSV y efectos sobre el event loop. |
+| Medición | [resumen.json](docs/mediciones/resumen.json) | Resumen de datos de las corridas de medición. |
+| Colección | [follow-up-api.postman_collection.json](docs/postman/follow-up-api.postman_collection.json) | Requests y scripts para ejecutar la API desde Postman. |
+| ADR | [README.md](docs/adr/README.md) | Convenciones e índice de decisiones de arquitectura. |
+| ADR | [0001-node-typescript-esm.md](docs/adr/0001-node-typescript-esm.md) | Node.js 22 + TypeScript estricto + ESM. |
+| ADR | [0002-postgresql-sql-node-pg-migrate.md](docs/adr/0002-postgresql-sql-node-pg-migrate.md) | PostgreSQL con SQL directo y `node-pg-migrate`, sin ORM. |
+| ADR | [0003-jwt-refresh-autorizacion-por-recurso.md](docs/adr/0003-jwt-refresh-autorizacion-por-recurso.md) | JWT de acceso corto, refresh tokens y autorización por recurso. |
+| ADR | [0004-bloqueo-pesimista-cierre-calificaciones.md](docs/adr/0004-bloqueo-pesimista-cierre-calificaciones.md) | Bloqueo pesimista y transacciones para cierre de calificaciones. |
+| ADR | [0005-worker-threads-importacion-csv.md](docs/adr/0005-worker-threads-importacion-csv.md) | `worker_threads` para la importación CSV. |
+| ADR | [0006-idempotencia-errores-uniformes.md](docs/adr/0006-idempotencia-errores-uniformes.md) | Idempotencia y manejo uniforme de errores. |
+| Guías | [ESTADO-MIGRACION.md](docs/guides/ESTADO-MIGRACION.md) | Estado de la migración a Node.js + Express. |
+| Guías | [PLAN-MIGRACION-EXPRESS-revisado.md](docs/guides/PLAN-MIGRACION-EXPRESS-revisado.md) | Plan revisado de migración desde Laravel. |
+| Guías | [TAREAS-TRELLO.md](docs/guides/TAREAS-TRELLO.md) | Bloques de trabajo sugeridos para Trello. |
+| Guías | [GUIA-API-REPORTES-DJANGO.md](docs/guides/GUIA-API-REPORTES-DJANGO.md) | Servicio Django de reportes y certificados sobre la misma base. |
+
 ## Requisitos
 
 - Node.js 22 o superior

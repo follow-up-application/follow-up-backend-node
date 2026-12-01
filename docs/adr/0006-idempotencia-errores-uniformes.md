@@ -1,7 +1,7 @@
 # ADR-0006: Idempotencia y manejo uniforme de errores
 
 - **Estado:** aceptado
-- **Fecha:** 2026-11-27
+- **Fecha:** 27-11-2026
 - **Decisores:** equipo de backend
 
 ## Contexto

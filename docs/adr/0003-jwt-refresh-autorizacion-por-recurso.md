@@ -1,7 +1,7 @@
 # ADR-0003: JWT de acceso corto + refresh tokens + autorización por recurso
 
 - **Estado:** aceptado
-- **Fecha:** 2026-11-27
+- **Fecha:** 25-11-2026
 - **Decisores:** equipo de backend
 
 ## Contexto

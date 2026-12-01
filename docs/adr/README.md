@@ -23,6 +23,7 @@ Para agregar una decisión, crear el archivo con el siguiente número correlativ
 | [0004](0004-bloqueo-pesimista-cierre-calificaciones.md) | Bloqueo pesimista y transacciones para la carrera de calificaciones/cierre | aceptado | 2026-11-27 |
 | [0005](0005-worker-threads-importacion-csv.md) | `worker_threads` para la importación CSV | aceptado | 2026-11-27 |
 | [0006](0006-idempotencia-errores-uniformes.md) | Idempotencia y manejo uniforme de errores | aceptado | 2026-11-27 |
+| [0007](0007-documentgenerator-eximido.md) | Exención de `DocumentGenerator` | aceptado | 2026-12-01 |
 
 ## Documentación relacionada
 

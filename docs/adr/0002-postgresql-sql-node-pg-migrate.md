@@ -1,7 +1,7 @@
 # ADR-0002: PostgreSQL con SQL directo y `node-pg-migrate` en lugar de ORM
 
 - **Estado:** aceptado
-- **Fecha:** 2026-11-27
+- **Fecha:** 25-11-2026
 - **Decisores:** equipo de backend
 
 ## Contexto

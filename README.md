@@ -23,6 +23,7 @@ Suma importación masiva de alumnos por CSV con procesamiento en worker threads 
 | ADR | [0004-bloqueo-pesimista-cierre-calificaciones.md](docs/adr/0004-bloqueo-pesimista-cierre-calificaciones.md) | Bloqueo pesimista y transacciones para cierre de calificaciones. |
 | ADR | [0005-worker-threads-importacion-csv.md](docs/adr/0005-worker-threads-importacion-csv.md) | `worker_threads` para la importación CSV. |
 | ADR | [0006-idempotencia-errores-uniformes.md](docs/adr/0006-idempotencia-errores-uniformes.md) | Idempotencia y manejo uniforme de errores. |
+| ADR | [0007-documentgenerator-eximido.md](docs/adr/0007-documentgenerator-eximido.md) | Exención explícita de `DocumentGenerator`. |
 
 ## Alcance y limitaciones conocidas
 
@@ -34,6 +35,12 @@ Suma importación masiva de alumnos por CSV con procesamiento en worker threads 
 - Contrato HTTP, modelo de dominio y decisiones de arquitectura documentados en [docs/api.md](docs/api.md), [docs/modelo.md](docs/modelo.md) y [docs/adr/README.md](docs/adr/README.md).
 
 Fuera de alcance: frontend, despliegue de producción, soporte multi-institución y el servicio Django de reportes y certificados.
+
+### Exención de `DocumentGenerator`
+
+**Decisión: `DocumentGenerator` se exime; no se implementa en este backend.** La generación de constancias, boletines, reportes y certificados queda fuera del alcance de la entrega Node, amparada por la exención permitida para grupos de dos. No hay puerto `DocumentGenerator`, adaptador PDF/XLSX, fake en memoria ni endpoints `/api/v1/reportes`, `/api/v1/certificados` o `/api/v1/documentos`.
+
+El diseño de un servicio separado quedó documentado, pero no está incluido en este repositorio. La decisión está registrada en [ADR-0007](docs/adr/0007-documentgenerator-eximido.md).
 
 ### Limitaciones conocidas
 

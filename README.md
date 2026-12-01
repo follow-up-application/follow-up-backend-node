@@ -90,7 +90,7 @@ Copy-Item .env.example .env        # PowerShell
 npm ci
 ```
 
-5. Levantar PostgreSQL. En un volumen nuevo se crean las bases `follow` y `follow_test` desde `docker/init-test-db.sql`:
+5. Levantar PostgreSQL. En un volumen nuevo se crean las bases `follow` y `follow_test` desde `docker/init-test-db.sql`. El `.env.example` apunta a `localhost:55432`, el puerto publicado por el compose:
 
 ```bash
 docker compose up -d db

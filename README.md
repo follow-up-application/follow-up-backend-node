@@ -98,34 +98,32 @@ Creados por `npm run db:seed` (solo en entornos que no sean producción). El log
 | Alumno | `EST-40123456-2026` | `40123456` | Debe cambiar la contraseña |
 | Tutor | `laura@example.com` | `Tutor1234!` | El username es el email |
 
-## Permisos por rol y recurso
+## Colección Postman
 
-Leyenda: **Total** = alta, listado, detalle, modificación y baja donde aplique; **Parcial** = acceso restringido por propiedad, curso, materia o vínculo; **No** = sin acceso. Un rol no permitido devuelve `403 FORBIDDEN`; un recurso fuera del alcance del actor suele devolver `404 NOT_FOUND`.
+La colección está en `docs/postman/follow-up-api.postman_collection.json` (formato v2.1). No requiere un environment separado: todas las variables vienen precargadas en la colección.
 
-| Recurso / acción | Administrador | Preceptor | Docente | Alumno | Tutor |
-| --- | --- | --- | --- | --- | --- |
-| Autenticación y sesión (`login`, `refresh`, `logout`, `/me`, `/password`) | Sí | Sí | Sí | Sí | Sí |
-| Usuarios y administradores | Total | No | No | No | No |
-| Alumnos | Total | Parcial: listar/ver de sus cursos y condición; sin inscripciones | Parcial: cursos donde dicta | Parcial: solo su perfil, inscripciones y condición; sin listado | Parcial: solo alumnos vinculados |
-| Docentes | Total | Parcial: listar/ver | Parcial: perfil y materias propias | Parcial: materias de su curso | Parcial: materias de cursos de sus alumnos |
-| Tutores | Total | No | No | No | Parcial: perfil y alumnos propios; registro público por código |
-| Preceptores | Total | Parcial: solo su perfil | No | No | No |
-| Cursos | Total | Parcial: sus cursos | Parcial: cursos de sus materias | Parcial: su curso | Parcial: cursos de sus alumnos |
-| Materias | Total | Parcial: de sus cursos | Parcial: propias | Parcial: de su curso | Parcial: de cursos de sus alumnos |
-| Inscripciones | Total | No | Parcial: de sus materias; aprobar/rechazar/cancelar | Parcial: solo propias; crear solo la propia | Parcial: de sus alumnos |
-| Clases | Total | Parcial: listar/ver de sus cursos | Parcial: crear/actualizar en sus materias | Parcial: listar/ver de su curso | Parcial: listar/ver de cursos de sus alumnos |
-| Asistencias y justificaciones | Total | Parcial: gestionar en sus cursos | Parcial: gestionar en sus materias | Parcial: solo lectura | Parcial: solo lectura de sus alumnos |
-| Períodos y cierre | Total, incluye cerrar | Parcial: ver de sus cursos | Parcial: ver de sus cursos | Parcial: ver de su ciclo | Parcial: ver de ciclos de sus alumnos |
-| Instancias de evaluación | Total | Parcial: crear/actualizar y ver por ID; no listar | Parcial: propias | Parcial: solo ver | Parcial: solo ver |
-| Calificaciones | Total, incluye rectificar | Parcial: gestionar en sus cursos; no rectificar | Parcial: en sus materias; no rectificar | Parcial: solo lectura de las propias | Parcial: solo lectura de las de sus alumnos |
-| Condición académica | Cualquier alumno | Alumnos de sus cursos | Alumnos de sus cursos | Solo la propia | Alumnos vinculados |
-| Importación de alumnos por CSV | Total: iniciar, consultar job y errores | No | No | No | No |
-| Auditoría | Todas las entradas | Solo entradas propias | Solo entradas propias | Solo entradas propias | Solo entradas propias |
-| `/health` y `/ready` | Público | Público | Público | Público | Público |
-| `/internal/metrics` | Loopback o token interno | Loopback o token interno | Loopback o token interno | Loopback o token interno | Loopback o token interno |
+### Importar
 
-Notas:
+1. Postman → **Import** → **File** → seleccionar `docs/postman/follow-up-api.postman_collection.json`.
+2. Verificar que `baseUrl` sea `http://localhost:3000` (o el endpoint donde corre la API).
+3. No hay secretos reales: los tokens arrancan vacíos y las credenciales son las del seed local de la tabla anterior.
 
-- Si `must_change_password=true`, el usuario solo puede llamar a `GET /me`, `PUT /password` y `logout` hasta cambiar la contraseña.
-- El alcance de cursos se deriva de la asignación de preceptores, las materias cuyo titular es el docente, el curso del alumno y los vínculos tutor-alumno (`src/application/shared/scoping.ts`).
-- Los endpoints que crean, modifican o eliminan recursos requieren el header `Idempotency-Key`.
+### Ejecutar
+
+Con la API levantada (`npm run setup` y `npm run dev`), ejecutar los folders en este orden:
+
+1. `00 - Operativos`: `Health` y `Ready`.
+2. `01 - Autenticación y sesión`: `Login` (o su alias) con admin. Guarda `accessToken`/`refreshToken` y `adminAccessToken`/`adminRefreshToken`.
+3. `02 - Identidad` → `03 - Académico` → `04 - Asistencia` → `05 - Calificaciones y condiciones` → `06 - Importación CSV` → `07 - Auditoría`.
+4. `08 - Casos de error`: ejecutar al final; el caso 403 requiere `Login tutor (para 403)` y el 409 requiere Login admin previo y sus dos requests en orden.
+
+También se puede usar el **Collection Runner** seleccionando la colección completa; los scripts setean los IDs generados en las variables correspondientes.
+
+Para cambiar de rol, copiar `<rol>Username`/`<rol>Password` en `loginUsername`/`loginPassword` y ejecutar `Login` nuevamente. Los tokens por rol quedan en `<rol>AccessToken`/`<rol>RefreshToken`.
+
+### Puntos de atención
+
+- El script de pre-request genera una `Idempotency-Key` por request. Para repetir exactamente el mismo request, setear `reuseIdempotencyKey=true` y luego volver a `false`.
+- Para importar CSV, setear `csvPath` con una ruta local o seleccionar el archivo en el Body. `importIdempotencyKey` está explícita; cambiarla para importar otro archivo.
+- `tutorCodigo` apunta al código seed ya registrado. Para probar `POST /tutores/register`, setear `tutorCodigoRegistro` con un código pendiente.
+- Los casos de error tienen `pm.test` con asserts de 401, 403, 409 y 422.

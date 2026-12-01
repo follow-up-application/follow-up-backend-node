@@ -23,10 +23,27 @@ Suma importación masiva de alumnos por CSV con procesamiento en worker threads 
 | ADR | [0004-bloqueo-pesimista-cierre-calificaciones.md](docs/adr/0004-bloqueo-pesimista-cierre-calificaciones.md) | Bloqueo pesimista y transacciones para cierre de calificaciones. |
 | ADR | [0005-worker-threads-importacion-csv.md](docs/adr/0005-worker-threads-importacion-csv.md) | `worker_threads` para la importación CSV. |
 | ADR | [0006-idempotencia-errores-uniformes.md](docs/adr/0006-idempotencia-errores-uniformes.md) | Idempotencia y manejo uniforme de errores. |
-| Guías | [ESTADO-MIGRACION.md](docs/guides/ESTADO-MIGRACION.md) | Estado de la migración a Node.js + Express. |
-| Guías | [PLAN-MIGRACION-EXPRESS-revisado.md](docs/guides/PLAN-MIGRACION-EXPRESS-revisado.md) | Plan revisado de migración desde Laravel. |
-| Guías | [TAREAS-TRELLO.md](docs/guides/TAREAS-TRELLO.md) | Bloques de trabajo sugeridos para Trello. |
-| Guías | [GUIA-API-REPORTES-DJANGO.md](docs/guides/GUIA-API-REPORTES-DJANGO.md) | Servicio Django de reportes y certificados sobre la misma base. |
+
+## Alcance y limitaciones conocidas
+
+### Alcance
+
+- Backend de la API REST `/api/v1` para Follow App: identidad con JWT y refresh tokens, autorización por rol y recurso, administración académica, asistencias, calificaciones, condiciones, importación CSV con `worker_threads`, auditoría e idempotencia.
+- Endpoints operativos: `GET /health`, `GET /ready` y métricas internas protegidas por loopback o token.
+- Persistencia en PostgreSQL 16 con SQL parametrizado y migraciones `node-pg-migrate`; datos de prueba provistos por el seed local.
+- Contrato HTTP, modelo de dominio y decisiones de arquitectura documentados en [docs/api.md](docs/api.md), [docs/modelo.md](docs/modelo.md) y [docs/adr/README.md](docs/adr/README.md).
+
+Fuera de alcance: frontend, despliegue de producción, soporte multi-institución y el servicio Django de reportes y certificados.
+
+### Limitaciones conocidas
+
+- `meta.total` de los listados paginados es `offset + data.length`, no un `COUNT`; no sirve para calcular páginas ([docs/api.md](docs/api.md):416).
+- No hay parámetros de orden (`sort`, `order`, etc.); enviarlos devuelve `422 VALIDATION_ERROR` ([docs/api.md](docs/api.md):471).
+- Algunos listados devuelven array plano sin `meta`; `GET /materias/:id/inscripciones` ignora `limit`/`offset` y `estado` se filtra en memoria después del `LIMIT/OFFSET` en dos endpoints de inscripciones ([docs/api.md](docs/api.md):422-467).
+- `GET /asistencias` sin filtros no aplica alcance por rol y devuelve todas las asistencias; usar siempre `clase_id` o `alumno_id` con `periodo_id` ([docs/api.md](docs/api.md):465).
+- Los códigos `PERIOD_CLOSED` y `PERIOD_INCOMPLETE` están declarados pero no se lanzan: los cierres responden `CONFLICT` o devuelven el cierre existente ([docs/api.md](docs/api.md):269).
+- La importación larga con la configuración por defecto mostró agotamiento del pool y respuestas `500`; las mediciones de 20.000 filas usaron `DB_POOL_MAX=60`, heartbeat de 120 s y lease de 600 s ([INFORME-MEDICIONES.md](docs/INFORME-MEDICIONES.md):214-245).
+- Las mediciones corren en un host compartido, con una sola repetición por escenario de importación, `/health` como techo HTTP sintético y sin RPS bajo carga de importación; los scripts auxiliares de `tmp/` no están versionados ([INFORME-MEDICIONES.md](docs/INFORME-MEDICIONES.md):240-253).
 
 ## Requisitos
 

@@ -36,26 +36,75 @@ Suma importación masiva de alumnos por CSV con procesamiento en worker threads 
 
 ## Puesta en marcha
 
+### Clon limpio (desde cero)
+
+1. Verificar requisitos:
+
 ```bash
-# 1. Crear el archivo de entorno
+node -v            # debe ser >= 22
+npm -v
+docker --version   # solo si se usa PostgreSQL en Docker
+```
+
+2. Clonar el repositorio y ubicarse en la carpeta:
+
+```bash
+git clone https://github.com/follow-up-application/follow-up-backend-node.git
+cd follow-up-backend-node
+```
+
+3. Crear el archivo de entorno (si el repo ya estaba clonado, empezar por acá):
+
+```bash
 Copy-Item .env.example .env        # PowerShell
 # cp .env.example .env             # Bash/Git Bash
+```
 
-# 2. Instalar dependencias
+4. Instalar dependencias exactas:
+
+```bash
 npm ci
+```
 
-# 3. Levantar PostgreSQL con Docker (opcional si ya tenés una base local)
+5. Levantar PostgreSQL. En un volumen nuevo se crean las bases `follow` y `follow_test` desde `docker/init-test-db.sql`:
+
+```bash
 docker compose up -d db
+```
 
-# 4. Aplicar migraciones y cargar datos de prueba
+Para descartar un estado anterior, ejecutar `docker compose down -v` y luego el comando anterior.
+
+6. Aplicar migraciones y cargar datos de prueba:
+
+```bash
 npm run setup
+```
 
-# 5. Iniciar el servidor en modo desarrollo
+7. Iniciar el servidor en modo desarrollo:
+
+```bash
 npm run dev
 ```
 
-La API queda disponible en `http://localhost:3000/api/v1`.
-Los endpoints de salud son `GET /health` y `GET /ready`.
+8. Verificar que la API responda:
+
+```bash
+curl http://localhost:3000/health
+curl http://localhost:3000/ready
+```
+
+En PowerShell, `curl` es un alias de `Invoke-WebRequest`; usar `curl.exe` si se prefiere la sintaxis anterior.
+
+La API queda disponible en `http://localhost:3000/api/v1`. `GET /health` debe devolver `{"status":"ok"}` y `GET /ready` debe responder `200` cuando la base y las migraciones están listas.
+
+Validación opcional después del arranque:
+
+```bash
+npm run typecheck
+npm test
+```
+
+`npm run test:security` usa `DATABASE_TEST_URL` y la base `follow_test` creada en el paso 5.
 
 ## Comandos disponibles
 

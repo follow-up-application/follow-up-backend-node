@@ -119,7 +119,7 @@ curl http://localhost:3000/ready
 
 En PowerShell, `curl` es un alias de `Invoke-WebRequest`; usar `curl.exe` si se prefiere la sintaxis anterior.
 
-La API queda disponible en `http://localhost:3000/api/v1`. `GET /health` debe devolver `{"status":"ok"}` y `GET /ready` debe responder `200` cuando la base y las migraciones están listas.
+La API queda disponible en la URL base `http://localhost:3000`, con el prefijo `/api/v1` para los endpoints de negocio. Los healthchecks y la colección de requests se detallan en la sección siguiente.
 
 Validación opcional después del arranque:
 
@@ -129,6 +129,23 @@ npm test
 ```
 
 `npm run test:security` usa `DATABASE_TEST_URL` y la base `follow_test` creada en el paso 5.
+
+## URL base, healthchecks y colección de requests
+
+| Concepto | Valor |
+| --- | --- |
+| URL base | `http://localhost:3000` |
+| Prefijo de la API | `http://localhost:3000/api/v1` |
+| Healthcheck de disponibilidad | `GET /health` → `200` con `{"status":"ok"}`. No consulta la base. |
+| Healthcheck de preparación | `GET /ready` → `200` cuando PostgreSQL y las migraciones están listos; `503` si la base no responde. |
+| Colección Postman | [docs/postman/follow-up-api.postman_collection.json](docs/postman/follow-up-api.postman_collection.json) (v2.1, sin environment separado). |
+
+La variable `baseUrl` de la colección viene precargada con `http://localhost:3000`. Para verificar los healthchecks desde PowerShell:
+
+```bash
+curl.exe http://localhost:3000/health
+curl.exe http://localhost:3000/ready
+```
 
 ## Comandos disponibles
 

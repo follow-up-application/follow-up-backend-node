@@ -187,14 +187,11 @@ Node y la API de reportes comparten PostgreSQL, pero no las tablas: Node usa el 
 
 ### Colección Postman
 
-| Concepto | Valor |
-| --- | --- |
-| Colección | [docs/reports/follow-reports.postman_collection.json](docs/reports/follow-reports.postman_collection.json) |
-| Environment local | `docs/reports/follow-reports.postman_environment.json`; no se versiona porque contiene secretos. |
-| `baseUrl` | `http://localhost:8000` |
-| `serviceToken` | Copiar desde `SERVICE_TOKEN` de Django. |
+La carpeta `09 - Reportes y certificados (Node)` de [docs/postman/follow-up-api.postman_collection.json](docs/postman/follow-up-api.postman_collection.json) llama a la fachada Node con `baseUrl=http://localhost:3000` y `Bearer {{accessToken}}`. No requiere `serviceToken`: Node agrega `X-Service-Token` del lado servidor usando `REPORTS_SERVICE_TOKEN`.
 
-Los endpoints de creación requieren `Content-Type: application/json`, `X-Service-Token: {{serviceToken}}` e `Idempotency-Key` de al menos 8 caracteres. Los cuerpos usan `formato`, `solicitadoPor`, `requestId` y los IDs/filtros del reporte. `/health`, `/ready` y `/api/v1/certificados/verificar` son públicos.
+Los endpoints de creación requieren `Content-Type: application/json`, el Bearer de Node e `Idempotency-Key` de al menos 8 caracteres. Los cuerpos usan `formato` y los IDs/filtros del reporte; `solicitadoPor` y `requestId` son inyectados por Node.
+
+Para depurar Django de forma directa existe la colección local `docs/reports/follow-reports.postman_collection.json`, con su environment `docs/reports/follow-reports.postman_environment.json` que contiene secretos y no se versiona. Esa colección apunta a `http://localhost:8000` y sí requiere `X-Service-Token`.
 
 | Grupo | Endpoints |
 | --- | --- |
@@ -204,7 +201,7 @@ Los endpoints de creación requieren `Content-Type: application/json`, `X-Servic
 | Certificados | `POST /api/v1/certificados/{regularidad,calificaciones,asistencia,inscripcion}`, `GET /api/v1/certificados/verificar`, `POST /api/v1/certificados/:id/anular` |
 | Documentos | `GET /api/v1/documentos/:jobId`, `POST /api/v1/documentos/:jobId/cancelar`, `GET /api/v1/documentos/:jobId/descargar` |
 
-La colección permite validar Reports directamente con Postman. Node implementa una fachada para las mismas operaciones: valida el JWT de usuario, aplica roles e idempotencia y reenvía a Reports con `X-Service-Token` solo del lado servidor. El cliente nunca recibe el token de servicio, URLs internas ni acceso al schema `reportes`.
+La colección versionada valida el flujo real: el cliente llama a Node, y Node valida el JWT de usuario, aplica roles e idempotencia y reenvía a Reports con `X-Service-Token` solo del lado servidor. El cliente nunca recibe el token de servicio, URLs internas ni acceso al schema `reportes`.
 
 ### Rutas expuestas por Node
 

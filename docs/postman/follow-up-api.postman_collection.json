@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Follow App - Backend Node API",
-    "description": "Colección completa de la API Node (Express) de Follow App.\n\nUso:\n1) Ejecutar primero 'Autenticación / Login' (o su alias) para guardar tokens en accessToken/refreshToken y en la variable por rol correspondiente.\n2) Las rutas bajo /api/v1 usan Bearer {{accessToken}} salvo login, refresh, validarCodigo y register.\n3) El script de pre-request genera un Idempotency-Key UUID por request; para repetir un request con la misma clave, setear reuseIdempotencyKey=true y volver a false antes de otro request.\n4) Los seeds tienen ids y credenciales precargados en variables; los requests de creación usan datos nuevos para no chocar con DNI/email únicos. Los scripts guardan los ids creados.\n5) Los endpoints operativos (/health, /ready, /internal/metrics) no llevan el prefijo /api/v1.\n6) La carpeta 08 - Casos de error valida 401, 403, 409 de idempotencia y 422 con pm.test.\n7) La carpeta 09 - API de reportes (Django) integra la colección del microservicio de reportes. Usa reportsBaseUrl (por defecto http://localhost:8000), X-Service-Token con serviceToken y no usa el Bearer de Node; los endpoints de creación requieren Idempotency-Key.\n\nAlias disponibles en el servidor y en esta colección: POST /api/v1/login, POST /api/v1/logout y los prefijos /api/v1/cursos y /api/v1/cursoDivisionTurno son equivalentes.",
+    "description": "Colección completa de la API Node (Express) de Follow App.\n\nUso:\n1) Ejecutar primero 'Autenticación / Login' (o su alias) para guardar tokens en accessToken/refreshToken y en la variable por rol correspondiente.\n2) Las rutas bajo /api/v1 usan Bearer {{accessToken}} salvo login, refresh, validarCodigo y register.\n3) El script de pre-request genera un Idempotency-Key UUID por request; para repetir un request con la misma clave, setear reuseIdempotencyKey=true y volver a false antes de otro request.\n4) Los seeds tienen ids y credenciales precargados en variables; los requests de creación usan datos nuevos para no chocar con DNI/email únicos. Los scripts guardan los ids creados.\n5) Los endpoints operativos (/health, /ready, /internal/metrics) no llevan el prefijo /api/v1.\n6) La carpeta 08 - Casos de error valida 401, 403, 409 de idempotencia y 422 con pm.test.\n7) La carpeta 09 - Reportes y certificados (Node) usa la fachada Node con Bearer {{accessToken}}; Node agrega internamente X-Service-Token al llamar a Django. El cliente no necesita serviceToken. Los endpoints de creación requieren Idempotency-Key.\n\nAlias disponibles en el servidor y en esta colección: POST /api/v1/login, POST /api/v1/logout y los prefijos /api/v1/cursos y /api/v1/cursoDivisionTurno son equivalentes.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -36,8 +36,6 @@
   ],
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:3000" },
-    { "key": "reportsBaseUrl", "value": "http://localhost:8000" },
-    { "key": "serviceToken", "value": "change-me-equal-to-django-service-token" },
     { "key": "accessToken", "value": "" },
     { "key": "refreshToken", "value": "" },
     { "key": "internalMetricsToken", "value": "local-metrics-token" },
@@ -2012,71 +2010,27 @@
       ]
     },
     {
-      "name": "09 - API de reportes (Django)",
-      "description": "Colección del microservicio Django de reportes y certificados, integrada para pedirla desde la colección de Node.\n\nAutenticación: esta carpeta no usa el Bearer de Node. Cada endpoint interno requiere X-Service-Token con la variable serviceToken; debe coincidir con SERVICE_TOKEN de Django y con REPORTS_SERVICE_TOKEN de Node.\n\nURL: reportsBaseUrl apunta por defecto a http://localhost:8000. Los endpoints /health, /ready y /api/v1/certificados/verificar son públicos.\n\nIdempotencia: los endpoints de creación requieren Idempotency-Key de al menos 8 caracteres. Los scripts guardan el id del job en jobId.",
+      "name": "09 - Reportes y certificados (Node)",
+      "description": "Requests de reportes, certificados y documentos a través de la fachada Node.\n\nAutenticación: usan Bearer {{accessToken}}. Node valida el JWT y los roles, aplica idempotencia y reenvía internamente a Django con X-Service-Token usando REPORTS_SERVICE_TOKEN. El cliente no envía serviceToken ni conoce la URL interna de Django.\n\nIdempotencia: los endpoints de creación requieren Idempotency-Key de al menos 8 caracteres. Los scripts guardan el id del job en jobId. La verificación de certificados es pública.",
       "auth": {
-        "type": "noauth"
+        "type": "bearer",
+        "bearer": [
+          { "key": "token", "value": "{{accessToken}}", "type": "string" }
+        ]
       },
       "item": [
         {
-          "name": "1. Sistema",
-          "item": [
-            {
-              "name": "Health",
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{reportsBaseUrl}}/health",
-                  "host": [
-                    "{{reportsBaseUrl}}"
-                  ],
-                  "path": [
-                    "health"
-                  ]
-                },
-                "description": "Verifica que el proceso Django este vivo. Publico."
-              },
-              "response": []
-            },
-            {
-              "name": "Ready",
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{reportsBaseUrl}}/ready",
-                  "host": [
-                    "{{reportsBaseUrl}}"
-                  ],
-                  "path": [
-                    "ready"
-                  ]
-                },
-                "description": "Verifica que las bases 'default' (reportes) y 'follow' (public) esten accesibles. Publico."
-              },
-              "response": []
-            }
-          ]
-        },
-        {
-          "name": "2. Catalogo",
+          "name": "1. Catalogo",
           "item": [
             {
               "name": "Tipos de documentos",
               "request": {
                 "method": "GET",
-                "header": [
-                  {
-                    "key": "X-Service-Token",
-                    "value": "{{serviceToken}}",
-                    "type": "text"
-                  }
-                ],
+                "header": [],
                 "url": {
-                  "raw": "{{reportsBaseUrl}}/api/v1/documentos/tipos",
+                  "raw": "{{baseUrl}}/api/v1/documentos/tipos",
                   "host": [
-                    "{{reportsBaseUrl}}"
+                    "{{baseUrl}}"
                   ],
                   "path": [
                     "api",
@@ -2092,7 +2046,7 @@
           ]
         },
         {
-          "name": "3. Reportes",
+          "name": "2. Reportes",
           "item": [
             {
               "name": "Crear reporte - Asistencia",
@@ -2117,20 +2071,15 @@
                     "type": "text"
                   },
                   {
-                    "key": "X-Service-Token",
-                    "value": "{{serviceToken}}",
-                    "type": "text"
-                  },
-                  {
                     "key": "Idempotency-Key",
                     "value": "{{$guid}}",
                     "type": "text"
                   }
                 ],
                 "url": {
-                  "raw": "{{reportsBaseUrl}}/api/v1/reportes/asistencia",
+                  "raw": "{{baseUrl}}/api/v1/reportes/asistencia",
                   "host": [
-                    "{{reportsBaseUrl}}"
+                    "{{baseUrl}}"
                   ],
                   "path": [
                     "api",
@@ -2141,7 +2090,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"formato\": \"pdf\",\n  \"solicitadoPor\": \"{{userId}}\",\n  \"requestId\": \"req-asistencia-001\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\",\n  \"cursoDivisionTurnoId\": 1,\n  \"materiaId\": 1,\n  \"alumnoId\": \"{{alumnoId}}\",\n  \"desde\": \"2026-03-01\",\n  \"hasta\": \"2026-06-30\"\n}",
+                  "raw": "{\n  \"formato\": \"pdf\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\",\n  \"cursoDivisionTurnoId\": 1,\n  \"materiaId\": 1,\n  \"alumnoId\": \"{{alumnoId}}\",\n  \"desde\": \"2026-03-01\",\n  \"hasta\": \"2026-06-30\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2175,20 +2124,15 @@
                     "type": "text"
                   },
                   {
-                    "key": "X-Service-Token",
-                    "value": "{{serviceToken}}",
-                    "type": "text"
-                  },
-                  {
                     "key": "Idempotency-Key",
                     "value": "{{$guid}}",
                     "type": "text"
                   }
                 ],
                 "url": {
-                  "raw": "{{reportsBaseUrl}}/api/v1/reportes/calificaciones",
+                  "raw": "{{baseUrl}}/api/v1/reportes/calificaciones",
                   "host": [
-                    "{{reportsBaseUrl}}"
+                    "{{baseUrl}}"
                   ],
                   "path": [
                     "api",
@@ -2199,7 +2143,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"formato\": \"xlsx\",\n  \"solicitadoPor\": \"{{userId}}\",\n  \"requestId\": \"req-calificaciones-001\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\",\n  \"periodoId\": \"{{periodoId}}\",\n  \"cursoDivisionTurnoId\": 1,\n  \"materiaId\": 1,\n  \"alumnoId\": \"{{alumnoId}}\"\n}",
+                  "raw": "{\n  \"formato\": \"xlsx\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\",\n  \"periodoId\": \"{{periodoId}}\",\n  \"cursoDivisionTurnoId\": 1,\n  \"materiaId\": 1,\n  \"alumnoId\": \"{{alumnoId}}\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2233,20 +2177,15 @@
                     "type": "text"
                   },
                   {
-                    "key": "X-Service-Token",
-                    "value": "{{serviceToken}}",
-                    "type": "text"
-                  },
-                  {
                     "key": "Idempotency-Key",
                     "value": "{{$guid}}",
                     "type": "text"
                   }
                 ],
                 "url": {
-                  "raw": "{{reportsBaseUrl}}/api/v1/reportes/condiciones",
+                  "raw": "{{baseUrl}}/api/v1/reportes/condiciones",
                   "host": [
-                    "{{reportsBaseUrl}}"
+                    "{{baseUrl}}"
                   ],
                   "path": [
                     "api",
@@ -2257,7 +2196,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"formato\": \"pdf\",\n  \"solicitadoPor\": \"{{userId}}\",\n  \"requestId\": \"req-condiciones-001\",\n  \"periodoId\": \"{{periodoId}}\",\n  \"cursoDivisionTurnoId\": 1\n}",
+                  "raw": "{\n  \"formato\": \"pdf\",\n  \"periodoId\": \"{{periodoId}}\",\n  \"cursoDivisionTurnoId\": 1\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2291,20 +2230,15 @@
                     "type": "text"
                   },
                   {
-                    "key": "X-Service-Token",
-                    "value": "{{serviceToken}}",
-                    "type": "text"
-                  },
-                  {
                     "key": "Idempotency-Key",
                     "value": "{{$guid}}",
                     "type": "text"
                   }
                 ],
                 "url": {
-                  "raw": "{{reportsBaseUrl}}/api/v1/reportes/inscripciones",
+                  "raw": "{{baseUrl}}/api/v1/reportes/inscripciones",
                   "host": [
-                    "{{reportsBaseUrl}}"
+                    "{{baseUrl}}"
                   ],
                   "path": [
                     "api",
@@ -2315,7 +2249,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"formato\": \"xlsx\",\n  \"solicitadoPor\": \"{{userId}}\",\n  \"requestId\": \"req-inscripciones-001\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\",\n  \"cursoDivisionTurnoId\": 1,\n  \"estado\": \"aprobado\"\n}",
+                  "raw": "{\n  \"formato\": \"xlsx\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\",\n  \"cursoDivisionTurnoId\": 1,\n  \"estado\": \"aprobado\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2349,20 +2283,15 @@
                     "type": "text"
                   },
                   {
-                    "key": "X-Service-Token",
-                    "value": "{{serviceToken}}",
-                    "type": "text"
-                  },
-                  {
                     "key": "Idempotency-Key",
                     "value": "{{$guid}}",
                     "type": "text"
                   }
                 ],
                 "url": {
-                  "raw": "{{reportsBaseUrl}}/api/v1/reportes/auditoria",
+                  "raw": "{{baseUrl}}/api/v1/reportes/auditoria",
                   "host": [
-                    "{{reportsBaseUrl}}"
+                    "{{baseUrl}}"
                   ],
                   "path": [
                     "api",
@@ -2373,7 +2302,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"formato\": \"xlsx\",\n  \"solicitadoPor\": \"{{userId}}\",\n  \"requestId\": \"req-auditoria-001\",\n  \"desde\": \"2026-01-01T00:00:00Z\",\n  \"hasta\": \"2026-12-31T23:59:59Z\",\n  \"actorId\": \"{{userId}}\",\n  \"accion\": \"crear\",\n  \"limite\": 10000\n}",
+                  "raw": "{\n  \"formato\": \"xlsx\",\n  \"desde\": \"2026-01-01T00:00:00Z\",\n  \"hasta\": \"2026-12-31T23:59:59Z\",\n  \"actorId\": \"{{adminId}}\",\n  \"accion\": \"crear\",\n  \"limite\": 10000\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2387,7 +2316,7 @@
           ]
         },
         {
-          "name": "4. Certificados",
+          "name": "3. Certificados",
           "item": [
             {
               "name": "Crear certificado - Regularidad",
@@ -2412,20 +2341,15 @@
                     "type": "text"
                   },
                   {
-                    "key": "X-Service-Token",
-                    "value": "{{serviceToken}}",
-                    "type": "text"
-                  },
-                  {
                     "key": "Idempotency-Key",
                     "value": "{{$guid}}",
                     "type": "text"
                   }
                 ],
                 "url": {
-                  "raw": "{{reportsBaseUrl}}/api/v1/certificados/regularidad",
+                  "raw": "{{baseUrl}}/api/v1/certificados/regularidad",
                   "host": [
-                    "{{reportsBaseUrl}}"
+                    "{{baseUrl}}"
                   ],
                   "path": [
                     "api",
@@ -2436,7 +2360,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"formato\": \"pdf\",\n  \"solicitadoPor\": \"{{userId}}\",\n  \"requestId\": \"req-cert-regularidad-001\",\n  \"alumnoId\": \"{{alumnoId}}\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\"\n}",
+                  "raw": "{\n  \"formato\": \"pdf\",\n  \"alumnoId\": \"{{alumnoId}}\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2470,20 +2394,15 @@
                     "type": "text"
                   },
                   {
-                    "key": "X-Service-Token",
-                    "value": "{{serviceToken}}",
-                    "type": "text"
-                  },
-                  {
                     "key": "Idempotency-Key",
                     "value": "{{$guid}}",
                     "type": "text"
                   }
                 ],
                 "url": {
-                  "raw": "{{reportsBaseUrl}}/api/v1/certificados/calificaciones",
+                  "raw": "{{baseUrl}}/api/v1/certificados/calificaciones",
                   "host": [
-                    "{{reportsBaseUrl}}"
+                    "{{baseUrl}}"
                   ],
                   "path": [
                     "api",
@@ -2494,7 +2413,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"formato\": \"pdf\",\n  \"solicitadoPor\": \"{{userId}}\",\n  \"requestId\": \"req-cert-calificaciones-001\",\n  \"alumnoId\": \"{{alumnoId}}\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\",\n  \"periodoId\": \"{{periodoId}}\"\n}",
+                  "raw": "{\n  \"formato\": \"pdf\",\n  \"alumnoId\": \"{{alumnoId}}\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\",\n  \"periodoId\": \"{{periodoId}}\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2528,20 +2447,15 @@
                     "type": "text"
                   },
                   {
-                    "key": "X-Service-Token",
-                    "value": "{{serviceToken}}",
-                    "type": "text"
-                  },
-                  {
                     "key": "Idempotency-Key",
                     "value": "{{$guid}}",
                     "type": "text"
                   }
                 ],
                 "url": {
-                  "raw": "{{reportsBaseUrl}}/api/v1/certificados/asistencia",
+                  "raw": "{{baseUrl}}/api/v1/certificados/asistencia",
                   "host": [
-                    "{{reportsBaseUrl}}"
+                    "{{baseUrl}}"
                   ],
                   "path": [
                     "api",
@@ -2552,7 +2466,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"formato\": \"pdf\",\n  \"solicitadoPor\": \"{{userId}}\",\n  \"requestId\": \"req-cert-asistencia-001\",\n  \"alumnoId\": \"{{alumnoId}}\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\",\n  \"desde\": \"2026-03-01\",\n  \"hasta\": \"2026-06-30\"\n}",
+                  "raw": "{\n  \"formato\": \"pdf\",\n  \"alumnoId\": \"{{alumnoId}}\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\",\n  \"desde\": \"2026-03-01\",\n  \"hasta\": \"2026-06-30\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2586,20 +2500,15 @@
                     "type": "text"
                   },
                   {
-                    "key": "X-Service-Token",
-                    "value": "{{serviceToken}}",
-                    "type": "text"
-                  },
-                  {
                     "key": "Idempotency-Key",
                     "value": "{{$guid}}",
                     "type": "text"
                   }
                 ],
                 "url": {
-                  "raw": "{{reportsBaseUrl}}/api/v1/certificados/inscripcion",
+                  "raw": "{{baseUrl}}/api/v1/certificados/inscripcion",
                   "host": [
-                    "{{reportsBaseUrl}}"
+                    "{{baseUrl}}"
                   ],
                   "path": [
                     "api",
@@ -2610,7 +2519,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"formato\": \"pdf\",\n  \"solicitadoPor\": \"{{userId}}\",\n  \"requestId\": \"req-cert-inscripcion-001\",\n  \"alumnoId\": \"{{alumnoId}}\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\",\n  \"estado\": \"aprobado\"\n}",
+                  "raw": "{\n  \"formato\": \"pdf\",\n  \"alumnoId\": \"{{alumnoId}}\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\",\n  \"estado\": \"aprobado\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2627,9 +2536,9 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{reportsBaseUrl}}/api/v1/certificados/verificar?numero={{certificateNumber}}&hash={{certificateHash}}",
+                  "raw": "{{baseUrl}}/api/v1/certificados/verificar?numero={{certificateNumber}}&hash={{certificateHash}}",
                   "host": [
-                    "{{reportsBaseUrl}}"
+                    "{{baseUrl}}"
                   ],
                   "path": [
                     "api",
@@ -2661,17 +2570,12 @@
                     "key": "Content-Type",
                     "value": "application/json",
                     "type": "text"
-                  },
-                  {
-                    "key": "X-Service-Token",
-                    "value": "{{serviceToken}}",
-                    "type": "text"
                   }
                 ],
                 "url": {
-                  "raw": "{{reportsBaseUrl}}/api/v1/certificados/{{certificateId}}/anular",
+                  "raw": "{{baseUrl}}/api/v1/certificados/{{certificateId}}/anular",
                   "host": [
-                    "{{reportsBaseUrl}}"
+                    "{{baseUrl}}"
                   ],
                   "path": [
                     "api",
@@ -2690,30 +2594,24 @@
                     }
                   }
                 },
-                "description": "Anula un certificado. Requiere el header X-Service-Token. motivo es obligatorio."
+                "description": "Anula un certificado. Requiere rol administrador, Bearer {{accessToken}} e Idempotency-Key. motivo es obligatorio."
               },
               "response": []
             }
           ]
         },
         {
-          "name": "5. Documentos",
+          "name": "4. Documentos",
           "item": [
             {
               "name": "Detalle / estado del documento",
               "request": {
                 "method": "GET",
-                "header": [
-                  {
-                    "key": "X-Service-Token",
-                    "value": "{{serviceToken}}",
-                    "type": "text"
-                  }
-                ],
+                "header": [],
                 "url": {
-                  "raw": "{{reportsBaseUrl}}/api/v1/documentos/{{jobId}}",
+                  "raw": "{{baseUrl}}/api/v1/documentos/{{jobId}}",
                   "host": [
-                    "{{reportsBaseUrl}}"
+                    "{{baseUrl}}"
                   ],
                   "path": [
                     "api",
@@ -2730,17 +2628,11 @@
               "name": "Cancelar documento",
               "request": {
                 "method": "POST",
-                "header": [
-                  {
-                    "key": "X-Service-Token",
-                    "value": "{{serviceToken}}",
-                    "type": "text"
-                  }
-                ],
+                "header": [],
                 "url": {
-                  "raw": "{{reportsBaseUrl}}/api/v1/documentos/{{jobId}}/cancelar",
+                  "raw": "{{baseUrl}}/api/v1/documentos/{{jobId}}/cancelar",
                   "host": [
-                    "{{reportsBaseUrl}}"
+                    "{{baseUrl}}"
                   ],
                   "path": [
                     "api",
@@ -2758,17 +2650,11 @@
               "name": "Descargar documento",
               "request": {
                 "method": "GET",
-                "header": [
-                  {
-                    "key": "X-Service-Token",
-                    "value": "{{serviceToken}}",
-                    "type": "text"
-                  }
-                ],
+                "header": [],
                 "url": {
-                  "raw": "{{reportsBaseUrl}}/api/v1/documentos/{{jobId}}/descargar",
+                  "raw": "{{baseUrl}}/api/v1/documentos/{{jobId}}/descargar",
                   "host": [
-                    "{{reportsBaseUrl}}"
+                    "{{baseUrl}}"
                   ],
                   "path": [
                     "api",

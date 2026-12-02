@@ -47,6 +47,23 @@ export class PgAsistenciaRepository implements AsistenciaRepository {
     return result.rows.map(mapAsistencia);
   }
 
+  async findByAlumnoAndMateriaAndPeriodo(
+    alumnoId: string,
+    materiaId: number,
+    periodId: string,
+    tx?: Tx,
+  ): Promise<Asistencia[]> {
+    const result = await clientOf(tx).query(
+      `SELECT a.* FROM asistencias a
+         JOIN clases c ON c.id = a.clase_id
+         JOIN periodos p ON p.id = $3 AND c.fecha BETWEEN p.fecha_inicio AND p.fecha_fin
+       WHERE a.alumno_id = $1 AND c.materia_id = $2
+       ORDER BY c.fecha, c.hora_inicio`,
+      [alumnoId, materiaId, periodId],
+    );
+    return result.rows.map(mapAsistencia);
+  }
+
   async list(
     filter: { alumnoId?: string; claseId?: string; limit: number; offset: number },
     tx?: Tx,

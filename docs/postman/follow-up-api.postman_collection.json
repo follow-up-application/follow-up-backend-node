@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Follow App - Backend Node API",
-    "description": "Colección completa de la API Node (Express) de Follow App.\n\nUso:\n1) Ejecutar primero 'Autenticación / Login' (o su alias) para guardar tokens en accessToken/refreshToken y en la variable por rol correspondiente.\n2) Las rutas bajo /api/v1 usan Bearer {{accessToken}} salvo login, refresh, validarCodigo y register.\n3) El script de pre-request genera un Idempotency-Key UUID por request; para repetir un request con la misma clave, setear reuseIdempotencyKey=true y volver a false antes de otro request.\n4) Los seeds tienen ids y credenciales precargados en variables; los requests de creación usan datos nuevos para no chocar con DNI/email únicos. Los scripts guardan los ids creados.\n5) Los endpoints operativos (/health, /ready, /internal/metrics) no llevan el prefijo /api/v1.\n6) La carpeta 08 - Casos de error valida 401, 403, 409 de idempotencia y 422 con pm.test.\n\nAlias disponibles en el servidor y en esta colección: POST /api/v1/login, POST /api/v1/logout y los prefijos /api/v1/cursos y /api/v1/cursoDivisionTurno son equivalentes.",
+    "description": "Colección completa de la API Node (Express) de Follow App.\n\nUso:\n1) Ejecutar primero 'Autenticación / Login' (o su alias) para guardar tokens en accessToken/refreshToken y en la variable por rol correspondiente.\n2) Las rutas bajo /api/v1 usan Bearer {{accessToken}} salvo login, refresh, validarCodigo y register.\n3) El script de pre-request genera un Idempotency-Key UUID por request; para repetir un request con la misma clave, setear reuseIdempotencyKey=true y volver a false antes de otro request.\n4) Los seeds tienen ids y credenciales precargados en variables; los requests de creación usan datos nuevos para no chocar con DNI/email únicos. Los scripts guardan los ids creados.\n5) Los endpoints operativos (/health, /ready, /internal/metrics) no llevan el prefijo /api/v1.\n6) La carpeta 08 - Casos de error valida 401, 403, 409 de idempotencia y 422 con pm.test.\n7) La carpeta 09 - API de reportes (Django) integra la colección del microservicio de reportes. Usa reportsBaseUrl (por defecto http://localhost:8000), X-Service-Token con serviceToken y no usa el Bearer de Node; los endpoints de creación requieren Idempotency-Key.\n\nAlias disponibles en el servidor y en esta colección: POST /api/v1/login, POST /api/v1/logout y los prefijos /api/v1/cursos y /api/v1/cursoDivisionTurno son equivalentes.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -36,6 +36,8 @@
   ],
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "reportsBaseUrl", "value": "http://localhost:8000" },
+    { "key": "serviceToken", "value": "change-me-equal-to-django-service-token" },
     { "key": "accessToken", "value": "" },
     { "key": "refreshToken", "value": "" },
     { "key": "internalMetricsToken", "value": "local-metrics-token" },
@@ -87,7 +89,11 @@
     { "key": "importJobId", "value": "" },
     { "key": "csvPath", "value": "" },
     { "key": "importIdempotencyKey", "value": "dddddddd-dddd-4ddd-8ddd-ddddddddddd1" },
-    { "key": "errorIdempotencyKey", "value": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1" }
+    { "key": "errorIdempotencyKey", "value": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1" },
+    { "key": "jobId", "value": "00000000-0000-0000-0000-000000000000" },
+    { "key": "certificateId", "value": "55555555-5555-5555-5555-555555555555" },
+    { "key": "certificateNumber", "value": "CERT-2026-000001" },
+    { "key": "certificateHash", "value": "0000000000000000000000000000000000000000000000000000000000000000" }
   ],
   "item": [
     {
@@ -2002,6 +2008,781 @@
             "description": "Login con body vacío: Zod responde 422 VALIDATION_ERROR con details."
           },
           "response": []
+        }
+      ]
+    },
+    {
+      "name": "09 - API de reportes (Django)",
+      "description": "Colección del microservicio Django de reportes y certificados, integrada para pedirla desde la colección de Node.\n\nAutenticación: esta carpeta no usa el Bearer de Node. Cada endpoint interno requiere X-Service-Token con la variable serviceToken; debe coincidir con SERVICE_TOKEN de Django y con REPORTS_SERVICE_TOKEN de Node.\n\nURL: reportsBaseUrl apunta por defecto a http://localhost:8000. Los endpoints /health, /ready y /api/v1/certificados/verificar son públicos.\n\nIdempotencia: los endpoints de creación requieren Idempotency-Key de al menos 8 caracteres. Los scripts guardan el id del job en jobId.",
+      "auth": {
+        "type": "noauth"
+      },
+      "item": [
+        {
+          "name": "1. Sistema",
+          "item": [
+            {
+              "name": "Health",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{reportsBaseUrl}}/health",
+                  "host": [
+                    "{{reportsBaseUrl}}"
+                  ],
+                  "path": [
+                    "health"
+                  ]
+                },
+                "description": "Verifica que el proceso Django este vivo. Publico."
+              },
+              "response": []
+            },
+            {
+              "name": "Ready",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{reportsBaseUrl}}/ready",
+                  "host": [
+                    "{{reportsBaseUrl}}"
+                  ],
+                  "path": [
+                    "ready"
+                  ]
+                },
+                "description": "Verifica que las bases 'default' (reportes) y 'follow' (public) esten accesibles. Publico."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "2. Catalogo",
+          "item": [
+            {
+              "name": "Tipos de documentos",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Service-Token",
+                    "value": "{{serviceToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{reportsBaseUrl}}/api/v1/documentos/tipos",
+                  "host": [
+                    "{{reportsBaseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "documentos",
+                    "tipos"
+                  ]
+                },
+                "description": "Lista los tipos de reportes y certificados soportados con sus formatos."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "3. Reportes",
+          "item": [
+            {
+              "name": "Crear reporte - Asistencia",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const data = pm.response.json();",
+                      "if (data && data.id) { pm.collectionVariables.set('jobId', data.id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Service-Token",
+                    "value": "{{serviceToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{reportsBaseUrl}}/api/v1/reportes/asistencia",
+                  "host": [
+                    "{{reportsBaseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "reportes",
+                    "asistencia"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"formato\": \"pdf\",\n  \"solicitadoPor\": \"{{userId}}\",\n  \"requestId\": \"req-asistencia-001\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\",\n  \"cursoDivisionTurnoId\": 1,\n  \"materiaId\": 1,\n  \"alumnoId\": \"{{alumnoId}}\",\n  \"desde\": \"2026-03-01\",\n  \"hasta\": \"2026-06-30\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Requiere Idempotency-Key. formato: pdf|xlsx. Guarda el id de respuesta en la variable jobId."
+              },
+              "response": []
+            },
+            {
+              "name": "Crear reporte - Calificaciones",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const data = pm.response.json();",
+                      "if (data && data.id) { pm.collectionVariables.set('jobId', data.id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Service-Token",
+                    "value": "{{serviceToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{reportsBaseUrl}}/api/v1/reportes/calificaciones",
+                  "host": [
+                    "{{reportsBaseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "reportes",
+                    "calificaciones"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"formato\": \"xlsx\",\n  \"solicitadoPor\": \"{{userId}}\",\n  \"requestId\": \"req-calificaciones-001\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\",\n  \"periodoId\": \"{{periodoId}}\",\n  \"cursoDivisionTurnoId\": 1,\n  \"materiaId\": 1,\n  \"alumnoId\": \"{{alumnoId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Requiere Idempotency-Key. Filtros opcionales: periodoId, cursoDivisionTurnoId, materiaId, alumnoId."
+              },
+              "response": []
+            },
+            {
+              "name": "Crear reporte - Condiciones finales",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const data = pm.response.json();",
+                      "if (data && data.id) { pm.collectionVariables.set('jobId', data.id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Service-Token",
+                    "value": "{{serviceToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{reportsBaseUrl}}/api/v1/reportes/condiciones",
+                  "host": [
+                    "{{reportsBaseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "reportes",
+                    "condiciones"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"formato\": \"pdf\",\n  \"solicitadoPor\": \"{{userId}}\",\n  \"requestId\": \"req-condiciones-001\",\n  \"periodoId\": \"{{periodoId}}\",\n  \"cursoDivisionTurnoId\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Requiere que el periodo este cerrado (periodo_cierres). Requiere Idempotency-Key."
+              },
+              "response": []
+            },
+            {
+              "name": "Crear reporte - Inscripciones",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const data = pm.response.json();",
+                      "if (data && data.id) { pm.collectionVariables.set('jobId', data.id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Service-Token",
+                    "value": "{{serviceToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{reportsBaseUrl}}/api/v1/reportes/inscripciones",
+                  "host": [
+                    "{{reportsBaseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "reportes",
+                    "inscripciones"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"formato\": \"xlsx\",\n  \"solicitadoPor\": \"{{userId}}\",\n  \"requestId\": \"req-inscripciones-001\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\",\n  \"cursoDivisionTurnoId\": 1,\n  \"estado\": \"aprobado\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Requiere Idempotency-Key. estado es opcional."
+              },
+              "response": []
+            },
+            {
+              "name": "Crear reporte - Auditoria",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const data = pm.response.json();",
+                      "if (data && data.id) { pm.collectionVariables.set('jobId', data.id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Service-Token",
+                    "value": "{{serviceToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{reportsBaseUrl}}/api/v1/reportes/auditoria",
+                  "host": [
+                    "{{reportsBaseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "reportes",
+                    "auditoria"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"formato\": \"xlsx\",\n  \"solicitadoPor\": \"{{userId}}\",\n  \"requestId\": \"req-auditoria-001\",\n  \"desde\": \"2026-01-01T00:00:00Z\",\n  \"hasta\": \"2026-12-31T23:59:59Z\",\n  \"actorId\": \"{{userId}}\",\n  \"accion\": \"crear\",\n  \"limite\": 10000\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Requiere Idempotency-Key. limite default 10000, maximo 50000."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "4. Certificados",
+          "item": [
+            {
+              "name": "Crear certificado - Regularidad",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const data = pm.response.json();",
+                      "if (data && data.id) { pm.collectionVariables.set('jobId', data.id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Service-Token",
+                    "value": "{{serviceToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{reportsBaseUrl}}/api/v1/certificados/regularidad",
+                  "host": [
+                    "{{reportsBaseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "certificados",
+                    "regularidad"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"formato\": \"pdf\",\n  \"solicitadoPor\": \"{{userId}}\",\n  \"requestId\": \"req-cert-regularidad-001\",\n  \"alumnoId\": \"{{alumnoId}}\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Los certificados solo se generan en PDF. Requiere Idempotency-Key."
+              },
+              "response": []
+            },
+            {
+              "name": "Crear certificado - Calificaciones",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const data = pm.response.json();",
+                      "if (data && data.id) { pm.collectionVariables.set('jobId', data.id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Service-Token",
+                    "value": "{{serviceToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{reportsBaseUrl}}/api/v1/certificados/calificaciones",
+                  "host": [
+                    "{{reportsBaseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "certificados",
+                    "calificaciones"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"formato\": \"pdf\",\n  \"solicitadoPor\": \"{{userId}}\",\n  \"requestId\": \"req-cert-calificaciones-001\",\n  \"alumnoId\": \"{{alumnoId}}\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\",\n  \"periodoId\": \"{{periodoId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "periodoId es opcional. Solo PDF. Requiere Idempotency-Key."
+              },
+              "response": []
+            },
+            {
+              "name": "Crear certificado - Asistencia",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const data = pm.response.json();",
+                      "if (data && data.id) { pm.collectionVariables.set('jobId', data.id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Service-Token",
+                    "value": "{{serviceToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{reportsBaseUrl}}/api/v1/certificados/asistencia",
+                  "host": [
+                    "{{reportsBaseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "certificados",
+                    "asistencia"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"formato\": \"pdf\",\n  \"solicitadoPor\": \"{{userId}}\",\n  \"requestId\": \"req-cert-asistencia-001\",\n  \"alumnoId\": \"{{alumnoId}}\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\",\n  \"desde\": \"2026-03-01\",\n  \"hasta\": \"2026-06-30\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "desde debe ser <= hasta. Solo PDF. Requiere Idempotency-Key."
+              },
+              "response": []
+            },
+            {
+              "name": "Crear certificado - Inscripcion",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const data = pm.response.json();",
+                      "if (data && data.id) { pm.collectionVariables.set('jobId', data.id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Service-Token",
+                    "value": "{{serviceToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{reportsBaseUrl}}/api/v1/certificados/inscripcion",
+                  "host": [
+                    "{{reportsBaseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "certificados",
+                    "inscripcion"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"formato\": \"pdf\",\n  \"solicitadoPor\": \"{{userId}}\",\n  \"requestId\": \"req-cert-inscripcion-001\",\n  \"alumnoId\": \"{{alumnoId}}\",\n  \"cicloLectivoId\": \"{{cicloLectivoId}}\",\n  \"estado\": \"aprobado\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "estado es opcional. Solo PDF. Requiere Idempotency-Key."
+              },
+              "response": []
+            },
+            {
+              "name": "Verificar certificado (QR)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{reportsBaseUrl}}/api/v1/certificados/verificar?numero={{certificateNumber}}&hash={{certificateHash}}",
+                  "host": [
+                    "{{reportsBaseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "certificados",
+                    "verificar"
+                  ],
+                  "query": [
+                    {
+                      "key": "numero",
+                      "value": "{{certificateNumber}}"
+                    },
+                    {
+                      "key": "hash",
+                      "value": "{{certificateHash}}"
+                    }
+                  ]
+                },
+                "description": "Endpoint publico de verificacion. Requiere los parametros 'numero' y 'hash' (sha256)."
+              },
+              "response": []
+            },
+            {
+              "name": "Anular certificado",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Service-Token",
+                    "value": "{{serviceToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{reportsBaseUrl}}/api/v1/certificados/{{certificateId}}/anular",
+                  "host": [
+                    "{{reportsBaseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "certificados",
+                    "{{certificateId}}",
+                    "anular"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"motivo\": \"Anulacion por error en los datos del alumno (ficticio).\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Anula un certificado. Requiere el header X-Service-Token. motivo es obligatorio."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "5. Documentos",
+          "item": [
+            {
+              "name": "Detalle / estado del documento",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Service-Token",
+                    "value": "{{serviceToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{reportsBaseUrl}}/api/v1/documentos/{{jobId}}",
+                  "host": [
+                    "{{reportsBaseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "documentos",
+                    "{{jobId}}"
+                  ]
+                },
+                "description": "Devuelve el estado, progreso y metadatos del job. Usa la variable jobId."
+              },
+              "response": []
+            },
+            {
+              "name": "Cancelar documento",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Service-Token",
+                    "value": "{{serviceToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{reportsBaseUrl}}/api/v1/documentos/{{jobId}}/cancelar",
+                  "host": [
+                    "{{reportsBaseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "documentos",
+                    "{{jobId}}",
+                    "cancelar"
+                  ]
+                },
+                "description": "Solo se puede cancelar un job en estado 'pendiente'."
+              },
+              "response": []
+            },
+            {
+              "name": "Descargar documento",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Service-Token",
+                    "value": "{{serviceToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{reportsBaseUrl}}/api/v1/documentos/{{jobId}}/descargar",
+                  "host": [
+                    "{{reportsBaseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "documentos",
+                    "{{jobId}}",
+                    "descargar"
+                  ]
+                },
+                "description": "Descarga el archivo generado. El job debe estar en estado 'listo' y no expirado."
+              },
+              "response": []
+            }
+          ]
         }
       ]
     }

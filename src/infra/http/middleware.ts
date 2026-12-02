@@ -78,6 +78,9 @@ const PROTECTED_PREFIXES = [
   '/calificaciones',
   '/imports',
   '/auditoria',
+  '/reportes',
+  '/certificados',
+  '/documentos',
 ];
 
 function relativePath(req: Request): string {

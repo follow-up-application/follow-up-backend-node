@@ -34,6 +34,12 @@ const envSchema = z.object({
   IMPORT_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
   INTERNAL_METRICS_TOKEN: z.string().min(1).default('local-metrics-token'),
 
+  REPORTS_API_URL: z.string().url().default('http://localhost:8000/api/v1'),
+  REPORTS_SERVICE_TOKEN: z.string().min(16).optional(),
+  REPORTS_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+  INTERNAL_NODE_TO_DJANGO_SECRET: z.string().min(16).optional(),
+  INTERNAL_DJANGO_TO_NODE_SECRET: z.string().min(16).optional(),
+
   IMPORT_MAX_FILE_BYTES: z.coerce.number().int().positive().default(10485760),
   IMPORT_MAX_ROWS: z.coerce.number().int().positive().default(20000),
   IMPORT_LEASE_SECONDS: z.coerce.number().int().positive().default(120),

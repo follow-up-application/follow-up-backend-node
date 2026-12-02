@@ -1023,3 +1023,24 @@ Nota: documentalmente es un único `GET /api/v1/asistencias`; la respuesta cambi
 | GET | `/api/v1/auditoria` | Bearer | Todos | — | `auditoriaQuery` | — | `200 · Paginado<Auditoria>` |
 
 Notas: `POST /imports/alumnos` usa rate limit propio, requiere `Idempotency-Key` y el hash del CSV se incluye en la clave de idempotencia. `GET /auditoria` muestra solo los eventos propios de `actorId` para roles no administradores. `Accion` en `Auditoria`: `crear|actualizar|eliminar|desactivar|reactivar|rectificar|cerrar|recalcular_condicion|registrar|justificar`.
+
+### Reportes, certificados y documentos
+
+Estas rutas son una fachada hacia la API externa de reportes. Node valida el JWT de usuario, roles e idempotencia y reenvía a Django con `X-Service-Token`; el cliente no recibe el token de servicio ni URLs internas.
+
+| Método | Ruta | Auth | Rol | Params | Query | Body | OK |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| POST | `/api/v1/reportes/:tipo` | Bearer | `administrador`, `preceptor`, `docente` | `:tipo` | — | `ReporteBody` | `201 · Documento` |
+| POST | `/api/v1/certificados/:tipo` | Bearer | Staff; `alumno` propio; `tutor` de alumno vinculado | `:tipo` | — | `CertificadoBody` | `201 · Documento` |
+| GET | `/api/v1/certificados/verificar` | No | Público | — | `verifyCertificateQuery` | — | `200 · Verificación` |
+| POST | `/api/v1/certificados/:id/anular` | Bearer | `administrador` | `:id` UUID | — | `CertificateAnnul` | `200 · Certificado` |
+| GET | `/api/v1/documentos/tipos` | Bearer | Cualquiera | — | — | — | `200 · Catálogo` |
+| GET | `/api/v1/documentos/:id` | Bearer | Cualquiera | `:id` UUID | — | — | `200 · Documento` |
+| GET | `/api/v1/documentos/:id/descargar` | Bearer | Cualquiera | `:id` UUID | — | — | `200 · Binario` |
+| POST | `/api/v1/documentos/:id/cancelar` | Bearer | Staff | `:id` UUID | — | — | `200 · Documento` |
+
+`:tipo` para reportes: `asistencia`, `calificaciones`, `condiciones`, `inscripciones`, `auditoria`. Para certificados: `regularidad`, `calificaciones`, `asistencia`, `inscripcion`.
+
+`ReporteBody` acepta `formato` (`pdf`\|`xlsx`) y filtros según el tipo (`cicloLectivoId`, `periodoId`, `materiaId`, `cursoId`, `alumnoId`, `desde`, `hasta`). `CertificadoBody` acepta los mismos filtros y fuerza `formato: pdf`; para `alumno` exige `alumnoId` propio y para `tutor` verifica el vínculo. `solicitadoPor` y `requestId` pueden enviarse pero Node los reemplaza por el actor y el request actual.
+
+Las mutaciones requieren `Idempotency-Key` (8–255 caracteres) y conservan la misma clave hacia Reports. La descarga usa el UUID del job como capacidad para usuarios autenticados; no hay tabla local de ownership de jobs.

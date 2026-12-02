@@ -10,6 +10,7 @@ import type { AuthService } from '../../application/auth-service.js';
 import type { GradingService } from '../../application/grading-service.js';
 import type { IdentityService } from '../../application/identity-service.js';
 import type { ImportsService } from '../../application/imports-service.js';
+import type { ReportsService } from '../../application/reports-service.js';
 import { requireRole } from '../../application/shared/context.js';
 import { env } from '../../config/env.js';
 import {
@@ -60,6 +61,9 @@ import {
   calificacionesQuery,
   calificacionRectifySchema,
   calificacionUpdateSchema,
+  certificateAnnulSchema,
+  certificateBodySchemas,
+  certificateTypeParam,
   clasesQuery,
   claseCreateSchema,
   claseUpdateSchema,
@@ -95,11 +99,14 @@ import {
   preceptorCreateSchema,
   preceptorUpdateSchema,
   refreshSchema,
+  reportBodySchemas,
+  reportTypeParam,
   tutorCreateSchema,
   tutorRegisterSchema,
   tutorUpdateSchema,
   userStateSchema,
   usersQuery,
+  verifyCertificateQuery,
 } from './schemas.js';
 
 export interface HttpServices {
@@ -110,6 +117,7 @@ export interface HttpServices {
   grading: GradingService;
   imports: ImportsService;
   audit: AuditService;
+  reports: ReportsService;
 }
 
 function meta(req: Request): { ip: string | null; userAgent: string | null } {
@@ -189,6 +197,15 @@ export function buildPublicRouter(c: AppContainer, services: HttpServices): Rout
     asyncHandler(async (req, res) => {
       const input = refreshSchema.parse(req.body);
       res.json(await services.auth.refresh(input.refresh_token, meta(req)));
+    }),
+  );
+
+  router.get(
+    '/certificados/verificar',
+    publicLimiter,
+    asyncHandler(async (req, res) => {
+      const query = verifyCertificateQuery.parse(req.query);
+      res.json(await services.reports.verifyCertificate(query.numero, query.hash));
     }),
   );
 
@@ -1115,6 +1132,96 @@ export function buildProtectedRouter(c: AppContainer, services: HttpServices): R
         offset: q.offset,
       });
       res.json(paginated(list.map(presentAuditoria), q.limit, q.offset));
+    }),
+  );
+
+  router.get(
+    '/documentos/tipos',
+    asyncHandler(async (_req, res) => {
+      res.json(await services.reports.catalog());
+    }),
+  );
+
+  router.get(
+    '/documentos/:id',
+    asyncHandler(async (req, res) => {
+      const { id } = idParam.parse(req.params);
+      res.json(await services.reports.getDocument(id));
+    }),
+  );
+
+  router.get(
+    '/documentos/:id/descargar',
+    asyncHandler(async (req, res) => {
+      const { id } = idParam.parse(req.params);
+      const file = await services.reports.downloadDocument(id);
+      res.setHeader('Content-Type', file.contentType);
+      if (file.contentDisposition) res.setHeader('Content-Disposition', file.contentDisposition);
+      res.send(file.body);
+    }),
+  );
+
+  router.post(
+    '/documentos/:id/cancelar',
+    idempotency(c),
+    asyncHandler(async (req, res) => {
+      const { id } = idParam.parse(req.params);
+      const job = await services.reports.cancelDocument(
+        getActor(res),
+        id,
+        String(req.header('idempotency-key') ?? ''),
+      );
+      res.json(job);
+    }),
+  );
+
+  router.post(
+    '/reportes/:tipo',
+    idempotency(c),
+    asyncHandler(async (req, res) => {
+      const { tipo } = reportTypeParam.parse(req.params);
+      const input = reportBodySchemas[tipo].parse(req.body);
+      const job = await services.reports.createReport(
+        getActor(res),
+        tipo,
+        input as Record<string, unknown>,
+        getContext(c, req, res),
+        String(req.header('idempotency-key') ?? ''),
+      );
+      res.status(202).json(job);
+    }),
+  );
+
+  router.post(
+    '/certificados/:tipo',
+    idempotency(c),
+    asyncHandler(async (req, res) => {
+      const { tipo } = certificateTypeParam.parse(req.params);
+      const input = certificateBodySchemas[tipo].parse(req.body);
+      const job = await services.reports.createCertificate(
+        getActor(res),
+        tipo,
+        input as Record<string, unknown>,
+        getContext(c, req, res),
+        String(req.header('idempotency-key') ?? ''),
+      );
+      res.status(202).json(job);
+    }),
+  );
+
+  router.post(
+    '/certificados/:id/anular',
+    idempotency(c),
+    asyncHandler(async (req, res) => {
+      const { id } = idParam.parse(req.params);
+      const input = certificateAnnulSchema.parse(req.body);
+      const certificate = await services.reports.annulCertificate(
+        getActor(res),
+        id,
+        input.motivo,
+        String(req.header('idempotency-key') ?? ''),
+      );
+      res.json(certificate);
     }),
   );
 

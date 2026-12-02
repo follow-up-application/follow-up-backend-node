@@ -8,6 +8,6 @@ coverage/
 tmp/
 /storage/
 .DS_Store
+docs/reports
 
-ESTADO-MIGRACION.md
-PLAN-MIGRACION-EXPRESS-revisado.md
+docs/guides

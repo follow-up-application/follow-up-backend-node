@@ -6,6 +6,8 @@ import { AuthService } from './application/auth-service.js';
 import { GradingService } from './application/grading-service.js';
 import { IdentityService } from './application/identity-service.js';
 import { ImportsService } from './application/imports-service.js';
+import { ReportsService } from './application/reports-service.js';
+import { env } from './config/env.js';
 import { pool } from './infra/db/client.js';
 import { PgUnitOfWork } from './infra/db/unit-of-work.js';
 import {
@@ -39,6 +41,7 @@ import {
 import { PgImportJobRepository } from './infra/db/repositories/imports.js';
 import { PgNotificacionRepository } from './infra/db/repositories/notifications.js';
 import { LogNotifier } from './infra/external/log-notifier.js';
+import { HttpReportGateway } from './infra/external/report-client.js';
 import { LocalImportQueue } from './infra/imports/local-queue.js';
 import { ImportWorker } from './infra/imports/import-worker.js';
 import { NotificationWorker } from './infra/notifications/notification-worker.js';
@@ -82,6 +85,11 @@ export function buildContainer(): AppContainer {
     storage: new LocalFileStorage(),
     notifier: new LogNotifier(),
     importQueue: new LocalImportQueue(),
+    reports: new HttpReportGateway({
+      baseUrl: env().REPORTS_API_URL,
+      serviceToken: env().REPORTS_SERVICE_TOKEN,
+      timeoutMs: env().REPORTS_TIMEOUT_MS,
+    }),
   };
 }
 
@@ -94,6 +102,7 @@ export function buildHttpServices(c: AppContainer): HttpServices {
     grading: new GradingService(c),
     imports: new ImportsService(c),
     audit: new AuditService(c),
+    reports: new ReportsService(c),
   };
 }
 

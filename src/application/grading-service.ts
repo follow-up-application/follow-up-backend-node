@@ -353,8 +353,9 @@ export class GradingService {
                 });
               }
             }
-            const asistencias = await this.c.asistencias.findByAlumnoAndPeriodo(
+            const asistencias = await this.c.asistencias.findByAlumnoAndMateriaAndPeriodo(
               inscripcion.alumnoId,
+              materia.id,
               periodo.id,
               tx,
             );

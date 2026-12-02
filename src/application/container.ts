@@ -34,6 +34,7 @@ import type {
   ImportWorkerQueue,
 } from '../domain/imports/ports.js';
 import type { NotificacionRepository, Notifier } from '../domain/notifications/ports.js';
+import type { ReportGateway } from '../domain/reports/ports.js';
 import type { Clock, IdGenerator } from '../domain/shared/ports.js';
 import type { UnitOfWork } from './shared/unit-of-work.js';
 
@@ -70,4 +71,5 @@ export interface AppContainer {
   storage: FileStorage;
   notifier: Notifier;
   importQueue: ImportWorkerQueue;
+  reports: ReportGateway;
 }

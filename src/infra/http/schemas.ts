@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CERTIFICATE_TYPES, REPORT_TYPES } from '../../domain/reports/entities.js';
 import {
   ATTENDANCE_STATUSES,
   CONDITIONS,
@@ -427,3 +428,132 @@ export const errorsQuery = z.object({ ...pagination }).strict();
 export const importQuery = z.object({}).strict();
 
 export const enumCondition = z.enum(CONDITIONS);
+
+const reportDate = z.string().min(1).max(40);
+const reportFormat = z.enum(['pdf', 'xlsx']);
+const certificateFormat = z.literal('pdf').default('pdf');
+const reportTrace = {
+  solicitadoPor: uuid.optional(),
+  requestId: z.string().min(1).max(100).optional(),
+};
+
+export const reportTypeParam = z.object({ tipo: z.enum(REPORT_TYPES) }).strict();
+export const certificateTypeParam = z.object({ tipo: z.enum(CERTIFICATE_TYPES) }).strict();
+
+export const reporteAsistenciaSchema = z
+  .object({
+    formato: reportFormat,
+    cicloLectivoId: uuid,
+    cursoDivisionTurnoId: intId.optional(),
+    materiaId: intId.optional(),
+    alumnoId: uuid.optional(),
+    desde: date,
+    hasta: date,
+    ...reportTrace,
+  })
+  .strict();
+
+export const reporteCalificacionesSchema = z
+  .object({
+    formato: reportFormat,
+    cicloLectivoId: uuid,
+    periodoId: uuid.optional(),
+    cursoDivisionTurnoId: intId.optional(),
+    materiaId: intId.optional(),
+    alumnoId: uuid.optional(),
+    ...reportTrace,
+  })
+  .strict();
+
+export const reporteCondicionesSchema = z
+  .object({
+    formato: reportFormat,
+    periodoId: uuid,
+    cursoDivisionTurnoId: intId.optional(),
+    ...reportTrace,
+  })
+  .strict();
+
+export const reporteInscripcionesSchema = z
+  .object({
+    formato: reportFormat,
+    cicloLectivoId: uuid,
+    cursoDivisionTurnoId: intId.optional(),
+    estado: z.enum(ENROLLMENT_STATUSES).optional(),
+    ...reportTrace,
+  })
+  .strict();
+
+export const reporteAuditoriaSchema = z
+  .object({
+    formato: reportFormat,
+    desde: reportDate,
+    hasta: reportDate,
+    actorId: uuid.optional(),
+    accion: z.string().min(1).max(50).optional(),
+    limite: z.coerce.number().int().min(1).max(20000).optional(),
+    ...reportTrace,
+  })
+  .strict();
+
+export const certificateRegularidadSchema = z
+  .object({
+    formato: certificateFormat,
+    alumnoId: uuid,
+    cicloLectivoId: uuid,
+    periodoId: uuid.optional(),
+    ...reportTrace,
+  })
+  .strict();
+
+export const certificateCalificacionesSchema = z
+  .object({
+    formato: certificateFormat,
+    alumnoId: uuid,
+    cicloLectivoId: uuid,
+    periodoId: uuid.optional(),
+    ...reportTrace,
+  })
+  .strict();
+
+export const certificateAsistenciaSchema = z
+  .object({
+    formato: certificateFormat,
+    alumnoId: uuid,
+    cicloLectivoId: uuid,
+    desde: date,
+    hasta: date,
+    ...reportTrace,
+  })
+  .strict();
+
+export const certificateInscripcionSchema = z
+  .object({
+    formato: certificateFormat,
+    alumnoId: uuid,
+    cicloLectivoId: uuid,
+    estado: z.enum(ENROLLMENT_STATUSES).optional(),
+    ...reportTrace,
+  })
+  .strict();
+
+export const certificateAnnulSchema = z.object({ motivo: shortText(500) }).strict();
+
+export const verifyCertificateQuery = z
+  .object({ numero: shortText(100), hash: z.string().min(1).max(128) })
+  .strict();
+
+export const reportBodySchemas = {
+  asistencia: reporteAsistenciaSchema,
+  calificaciones: reporteCalificacionesSchema,
+  condiciones: reporteCondicionesSchema,
+  inscripciones: reporteInscripcionesSchema,
+  auditoria: reporteAuditoriaSchema,
+} as const;
+
+export const certificateBodySchemas = {
+  regularidad: certificateRegularidadSchema,
+  calificaciones: certificateCalificacionesSchema,
+  asistencia: certificateAsistenciaSchema,
+  inscripcion: certificateInscripcionSchema,
+} as const;

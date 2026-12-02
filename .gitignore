@@ -8,5 +8,6 @@ coverage/
 tmp/
 /storage/
 .DS_Store
+docs/reports
 
 docs/guides

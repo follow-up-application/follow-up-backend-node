@@ -24,6 +24,7 @@ Suma importación masiva de alumnos por CSV con procesamiento en worker threads 
 | ADR | [0005-worker-threads-importacion-csv.md](docs/adr/0005-worker-threads-importacion-csv.md) | `worker_threads` para la importación CSV. |
 | ADR | [0006-idempotencia-errores-uniformes.md](docs/adr/0006-idempotencia-errores-uniformes.md) | Idempotencia y manejo uniforme de errores. |
 | ADR | [0007-documentgenerator-eximido.md](docs/adr/0007-documentgenerator-eximido.md) | Exención explícita de `DocumentGenerator`. |
+| ADR | [0008-integracion-api-reportes-externa.md](docs/adr/0008-integracion-api-reportes-externa.md) | Fachada HTTP hacia la API externa de reportes Django. |
 
 ## Alcance y limitaciones conocidas
 
@@ -32,15 +33,16 @@ Suma importación masiva de alumnos por CSV con procesamiento en worker threads 
 - Backend de la API REST `/api/v1` para Follow App: identidad con JWT y refresh tokens, autorización por rol y recurso, administración académica, asistencias, calificaciones, condiciones, importación CSV con `worker_threads`, auditoría e idempotencia.
 - Endpoints operativos: `GET /health`, `GET /ready` y métricas internas protegidas por loopback o token.
 - Persistencia en PostgreSQL 16 con SQL parametrizado y migraciones `node-pg-migrate`; datos de prueba provistos por el seed local.
+- Fachada HTTP hacia la API externa de reportes Django para reportes, certificados y documentos; Node valida JWT, roles e idempotencia y no genera PDF/XLSX.
 - Contrato HTTP, modelo de dominio y decisiones de arquitectura documentados en [docs/api.md](docs/api.md), [docs/modelo.md](docs/modelo.md) y [docs/adr/README.md](docs/adr/README.md).
 
-Fuera de alcance: frontend, despliegue de producción, soporte multi-institución y el servicio Django de reportes y certificados.
+Fuera de alcance: frontend, despliegue de producción, soporte multi-institución y la generación local de documentos. La generación PDF/XLSX queda delegada al servicio Django separado.
 
 ### Exención de `DocumentGenerator`
 
-**Decisión: `DocumentGenerator` se exime; no se implementa en este backend.** La generación de constancias, boletines, reportes y certificados queda fuera del alcance de la entrega Node, amparada por la exención permitida para grupos de dos. No hay puerto `DocumentGenerator`, adaptador PDF/XLSX, fake en memoria ni endpoints `/api/v1/reportes`, `/api/v1/certificados` o `/api/v1/documentos`.
+**Decisión: `DocumentGenerator` se exime; no se implementa un generador local en este backend.** La generación de constancias, boletines, reportes y certificados queda delegada al servicio Django separado, amparada por la exención permitida para grupos de dos. Node no incluye puerto `DocumentGenerator`, adaptador PDF/XLSX ni lógica de generación.
 
-El diseño de un servicio separado quedó documentado, pero no está incluido en este repositorio. La decisión está registrada en [ADR-0007](docs/adr/0007-documentgenerator-eximido.md).
+Node sí expone `/api/v1/reportes`, `/api/v1/certificados` y `/api/v1/documentos` como fachada hacia esa API externa. El gateway está en `src/infra/external/report-client.ts`, la autorización en `src/application/reports-service.ts` y las rutas en `src/infra/http/routes.ts`. La decisión original está en [ADR-0007](docs/adr/0007-documentgenerator-eximido.md) y la integración en [ADR-0008](docs/adr/0008-integracion-api-reportes-externa.md).
 
 ### Limitaciones conocidas
 
@@ -121,6 +123,28 @@ En PowerShell, `curl` es un alias de `Invoke-WebRequest`; usar `curl.exe` si se 
 
 La API queda disponible en la URL base `http://localhost:3000`, con el prefijo `/api/v1` para los endpoints de negocio. Los healthchecks y la colección de requests se detallan en la sección siguiente.
 
+### Arranque conjunto con Reports
+
+Para usar las rutas de reportes y certificados no alcanza con Node: también deben estar activos Django, Redis y un worker de Celery. En el repositorio hermano `follow-up-backend-python`:
+
+```powershell
+cd ..\follow-up-backend-python
+.\.venv\Scripts\Activate.ps1
+python manage.py migrate
+python manage.py runserver 8000
+```
+
+En otra terminal, levantar Redis si no está corriendo y el worker de Celery:
+
+```powershell
+docker run -d --name follow-up-reports-redis -p 6379:6379 redis:7-alpine
+cd ..\follow-up-backend-python
+.\.venv\Scripts\Activate.ps1
+celery -A config worker --pool=solo -l info
+```
+
+Antes de iniciar Node, `REPORTS_SERVICE_TOKEN` de Node debe ser idéntico al `SERVICE_TOKEN` de Django. La guía completa de Django está en `follow-up-backend-python/README.md`.
+
 Validación opcional después del arranque:
 
 ```bash
@@ -146,6 +170,93 @@ La variable `baseUrl` de la colección viene precargada con `http://localhost:30
 curl.exe http://localhost:3000/health
 curl.exe http://localhost:3000/ready
 ```
+
+## Integración con la API de reportes (Django)
+
+Node y la API de reportes comparten PostgreSQL, pero no las tablas: Node usa el schema `public` y Reports usa `reportes`. Node no debe ejecutar migraciones de Reports, leer sus tablas ni usar `manage.py migrate --database=follow`.
+
+### Variables de Node
+
+| Variable | Valor local | Uso |
+| --- | --- | --- |
+| `REPORTS_API_URL` | `http://localhost:8000/api/v1` | URL interna de Reports. En Docker, `http://reports:8000/api/v1` si el servicio se llama `reports`. |
+| `REPORTS_SERVICE_TOKEN` | Igual a `SERVICE_TOKEN` de Django | Se envía en el header `X-Service-Token`. No es un JWT de usuario. |
+| `REPORTS_TIMEOUT_MS` | `10000` | Timeout para llamadas internas a Reports. |
+| `INTERNAL_NODE_TO_DJANGO_SECRET` | Compartido con Django | Secreto para callbacks internos Node→Django. No reemplaza a `REPORTS_SERVICE_TOKEN`. |
+| `INTERNAL_DJANGO_TO_NODE_SECRET` | Compartido con Django | Secreto para callbacks internos Django→Node. No se expone al cliente. |
+
+### Colección Postman
+
+| Concepto | Valor |
+| --- | --- |
+| Colección | [docs/reports/follow-reports.postman_collection.json](docs/reports/follow-reports.postman_collection.json) |
+| Environment local | `docs/reports/follow-reports.postman_environment.json`; no se versiona porque contiene secretos. |
+| `baseUrl` | `http://localhost:8000` |
+| `serviceToken` | Copiar desde `SERVICE_TOKEN` de Django. |
+
+Los endpoints de creación requieren `Content-Type: application/json`, `X-Service-Token: {{serviceToken}}` e `Idempotency-Key` de al menos 8 caracteres. Los cuerpos usan `formato`, `solicitadoPor`, `requestId` y los IDs/filtros del reporte. `/health`, `/ready` y `/api/v1/certificados/verificar` son públicos.
+
+| Grupo | Endpoints |
+| --- | --- |
+| Sistema | `GET /health`, `GET /ready` |
+| Catálogo | `GET /api/v1/documentos/tipos` |
+| Reportes | `POST /api/v1/reportes/{asistencia,calificaciones,condiciones,inscripciones,auditoria}` |
+| Certificados | `POST /api/v1/certificados/{regularidad,calificaciones,asistencia,inscripcion}`, `GET /api/v1/certificados/verificar`, `POST /api/v1/certificados/:id/anular` |
+| Documentos | `GET /api/v1/documentos/:jobId`, `POST /api/v1/documentos/:jobId/cancelar`, `GET /api/v1/documentos/:jobId/descargar` |
+
+La colección permite validar Reports directamente con Postman. Node implementa una fachada para las mismas operaciones: valida el JWT de usuario, aplica roles e idempotencia y reenvía a Reports con `X-Service-Token` solo del lado servidor. El cliente nunca recibe el token de servicio, URLs internas ni acceso al schema `reportes`.
+
+### Rutas expuestas por Node
+
+Las rutas usan el JWT normal de Node, no `X-Service-Token`. Las mutaciones requieren `Idempotency-Key`; Node conserva esa cabecera y la reenvía a Reports.
+
+| Método | Ruta | Rol | Body / respuesta |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/reportes/:tipo` | `administrador`, `preceptor`, `docente` | Body de reporte; devuelve el job de Reports. |
+| `POST` | `/api/v1/certificados/:tipo` | Staff; `alumno` solo propio; `tutor` solo alumnos vinculados | Body de certificado; fuerza `formato: pdf`. |
+| `GET` | `/api/v1/certificados/verificar` | Público | Query `numero` y `hash`; valida un certificado. |
+| `POST` | `/api/v1/certificados/:id/anular` | `administrador` | Body `motivo`; anula el certificado. |
+| `GET` | `/api/v1/documentos/tipos` | Cualquier autenticado | Catálogo de tipos de documento. |
+| `GET` | `/api/v1/documentos/:id` | Cualquier autenticado | Estado del job. |
+| `GET` | `/api/v1/documentos/:id/descargar` | Cualquier autenticado | Proxy binario del archivo; conserva `Content-Type`/`Content-Disposition`. |
+| `POST` | `/api/v1/documentos/:id/cancelar` | Staff | Cancela el job. |
+
+`:tipo` acepta `asistencia`, `calificaciones`, `condiciones`, `inscripciones` o `auditoria` para reportes, y `regularidad`, `calificaciones`, `asistencia` o `inscripcion` para certificados. `solicitadoPor` y `requestId` pueden venir en el body por compatibilidad, pero Node los ignora y los reemplaza por el actor y el `requestId` del request. La descarga de documentos usa el UUID del job como capacidad para usuarios autenticados; no hay tabla local de ownership de jobs en esta entrega.
+
+### Schema y permisos
+
+Reports es dueño del schema `reportes` y lee las tablas académicas de `public`. El `.env.example` de Django usa dos roles: `reports_reader` para leer `public` y `reports_writer` para escribir `reportes`.
+
+Si usás la PostgreSQL del compose de este repositorio (usuario `follow`, puerto `55432`), crear los roles y el schema antes de migrar Django:
+
+```sql
+CREATE ROLE reports_reader LOGIN PASSWORD 'reports_reader';
+CREATE ROLE reports_writer LOGIN PASSWORD 'reports_writer';
+
+GRANT CONNECT ON DATABASE follow TO reports_reader, reports_writer;
+
+GRANT USAGE ON SCHEMA public TO reports_reader;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO reports_reader;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO reports_reader;
+
+CREATE SCHEMA IF NOT EXISTS reportes AUTHORIZATION reports_writer;
+GRANT USAGE, CREATE ON SCHEMA reportes TO reports_writer;
+```
+
+También se puede usar un único usuario `follow` para ambas conexiones de Django en desarrollo. En ese caso, crear el schema así:
+
+```sql
+CREATE SCHEMA IF NOT EXISTS reportes AUTHORIZATION follow;
+GRANT USAGE, CREATE ON SCHEMA reportes TO follow;
+```
+
+Luego, en el proyecto Django:
+
+```bash
+python manage.py migrate
+```
+
+No usar `--database=follow`: el router de Reports solo aplica migraciones de `reports` sobre la conexión `default`, y `auth`/`contenttypes` no crean tablas en ese schema. La migración `0002_documentjob_kind` es necesaria para distinguir reportes de certificados cuando comparten el mismo nombre de tipo.
 
 ## Comandos disponibles
 

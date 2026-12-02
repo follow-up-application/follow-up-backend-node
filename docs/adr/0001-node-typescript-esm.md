@@ -1,7 +1,7 @@
 # ADR-0001: Node.js 22 + TypeScript + ESM
 
 - **Estado:** aceptado
-- **Fecha:** 2026-11-27
+- **Fecha:** 25-11-2026
 - **Decisores:** equipo de backend
 
 ## Contexto

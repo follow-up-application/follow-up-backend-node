@@ -96,7 +96,7 @@ Los tokens se registran enmascarados: no pegar `refresh_token`, contraseñas ni 
 | [tests/helpers/fixtures.ts](../tests/helpers/fixtures.ts) | `createForeignFixture()` (`:53-117`) para recursos ajenos. | Uso interno del test |
 | [tests/global-setup.ts](../tests/global-setup.ts) | Reset de la base de test; exige `DATABASE_TEST_URL` en `:23`. | `npm run test:security` |
 
-Requisito local: `DATABASE_TEST_URL=postgres://follow:follow@localhost:5432/follow_test` y base `follow_test` creada. Para reproducción manual, usar la colección [follow-up-api.postman_collection.json](postman/follow-up-api.postman_collection.json).
+Requisito local: `DATABASE_TEST_URL=postgres://follow:follow@localhost:55432/follow_test` y base `follow_test` creada. Para reproducción manual, usar la colección [follow-up-api.postman_collection.json](postman/follow-up-api.postman_collection.json).
 
 ## Participantes
 
@@ -122,7 +122,7 @@ Los usuarios seed son `admin`, `preceptor`, `docente`, `alumno` y `tutor` según
 ```bash
 Copy-Item .env.example .env        # PowerShell
 # cp .env.example .env             # Bash/Git Bash
-# Ajustar DATABASE_TEST_URL=postgres://follow:follow@localhost:5432/follow_test
+# Ajustar DATABASE_TEST_URL=postgres://follow:follow@localhost:55432/follow_test
 npm run test:security
 ```
 

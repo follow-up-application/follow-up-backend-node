@@ -1,7 +1,7 @@
 # ADR-0004: Bloqueo pesimista y transacciones para la carrera de calificaciones/cierre
 
 - **Estado:** aceptado
-- **Fecha:** 2026-11-27
+- **Fecha:** 26-11-2026
 - **Decisores:** equipo de backend
 
 ## Contexto
